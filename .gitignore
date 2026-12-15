@@ -1,0 +1,10 @@
+node_modules/
+.npmcache/
+dist/
+.env
+.env.*
+!.env.example
+proof/
+*.log
+
+/backend/node_modules

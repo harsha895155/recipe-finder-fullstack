@@ -1,0 +1,464 @@
+{
+  "info": {
+    "name": "Day 28 Recipe Finder API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000"
+    },
+    {
+      "key": "contributorId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Search for Lemon Rice",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/recipes?q=lemon"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recipe detail",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/recipes/lemon-rice"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid pagination",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/recipes?page=0"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\",()=>pm.response.to.have.status(400));",
+              "pm.test(\"JSON error envelope\",()=>pm.expect(pm.response.json().error).to.have.keys(\"code\",\"message\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Missing recipe",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/recipes/nonexistent-recipe"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\",()=>pm.response.to.have.status(404));",
+              "pm.test(\"JSON error envelope\",()=>pm.expect(pm.response.json().error).to.have.keys(\"code\",\"message\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Save favorite",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/favorites/lemon-rice"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Save same favorite again",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/favorites/lemon-rice"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "pm.test(\"Exactly one Lemon Rice entry\",()=>pm.expect(pm.response.json().ids.filter(i=>i===\"lemon-rice\")).to.have.length(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List favorites",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/favorites"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "pm.test(\"Exactly one Lemon Rice entry\",()=>pm.expect(pm.response.json().ids.filter(i=>i===\"lemon-rice\")).to.have.length(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Remove favorite",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/favorites/lemon-rice"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create contributor",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/contributors",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Postman Demo Contributor\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\",()=>pm.response.to.have.status(201));",
+              "if(pm.response.code===201)pm.collectionVariables.set(\"contributorId\",pm.response.json().item._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List contributors",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/contributors"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read contributor",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/contributors/{{contributorId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update contributor",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/contributors/{{contributorId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"bio\": \"Postman test\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create recipe",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/recipes",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"collection-exercise-soup\",\n  \"title\": \"Collection Exercise Soup\",\n  \"minutes\": 15,\n  \"category\": \"Soup\",\n  \"ingredients\": [\n    \"Tomatoes\"\n  ],\n  \"steps\": [\n    \"Simmer the tomatoes.\"\n  ],\n  \"contributor\": \"{{contributorId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\",()=>pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read created recipe",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/recipes/collection-exercise-soup"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update created recipe",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/recipes/collection-exercise-soup",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"minutes\": 18\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Filtered page and count",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/recipes?category=Soup&sort=minutes&page=1&limit=1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "pm.test(\"One item and one matching recipe\",()=>{const r=pm.response.json();pm.expect(r.items).to.have.length(1);pm.expect(r.pagination.total).to.equal(1);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject contributor with recipes",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/contributors/{{contributorId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\",()=>pm.response.to.have.status(409));",
+              "pm.test(\"JSON error envelope\",()=>pm.expect(pm.response.json().error).to.have.keys(\"code\",\"message\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete created recipe",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/recipes/collection-exercise-soup"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\",()=>pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deleted recipe gives 404",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/recipes/collection-exercise-soup"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\",()=>pm.response.to.have.status(404));",
+              "pm.test(\"JSON error envelope\",()=>pm.expect(pm.response.json().error).to.have.keys(\"code\",\"message\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete contributor",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/contributors/{{contributorId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\",()=>pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
