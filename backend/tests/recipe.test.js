@@ -42,7 +42,8 @@ test('existing frontend contract, verified MongoDB output and query counts',asyn
  const q=await run('get','/api/recipes?q=rice&category=Rice&sort=minutes&page=1&limit=1',200);
  assert.equal(q.pagination.total,1);assert.equal(q.pagination.totalPages,1);assert.equal(q.items.length,1);
  const p=await run('get','/api/recipes?page=2&limit=2&sort=-minutes',200);
- assert.equal(p.pagination.total,4);assert.equal(p.pagination.totalPages,2);assert.equal(p.items.length,2);
+ assert.equal((await run('get','/api/recipes?q=potato',200)).items[0].id,'potato-fry');
+ assert.equal(p.pagination.total,5);assert.equal(p.pagination.totalPages,3);assert.equal(p.items.length,2);
  const z=await run('get','/api/recipes?q=.%2A',200);
  assert.equal(z.items.length,0);assert.equal(z.pagination.total,0);
  await run('get','/api/recipes?page=0',400);

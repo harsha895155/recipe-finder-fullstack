@@ -42,7 +42,7 @@ function Home({favorite}){
    <header className="yellow"><h1 id="page-title">Find a meal by name</h1><p>{preview?'Local sample recipes · favorites stay in this browser':'Express + MongoDB · local learning project'}</p></header>
    <form className="searchline" onSubmit={e=>{e.preventDefault();input.current?.focus()}}>
      <label className="sr-only" htmlFor="meal">Recipe name</label>
-     <input id="meal" ref={input} placeholder="Try Arrabiata" value={search} onChange={e=>setSearch(e.target.value)} maxLength={80}/>
+     <input id="meal" ref={input} placeholder="Try Arrabiata or Potato Fry" value={search} onChange={e=>setSearch(e.target.value)} maxLength={80}/>
      <button type="button" onClick={()=>{setSearch('');input.current?.focus()}}>Clear</button>
    </form>
    {search.trim()!==query?<p role="status">Waiting for typing to stop…</p>:!query?<p>Enter a recipe name to begin.</p>:

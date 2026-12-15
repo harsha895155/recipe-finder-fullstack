@@ -7,6 +7,7 @@ const storage = { getItem: key => data.get(key), setItem: (key, value) => data.s
 const fixture = createFixtureClient(storage);
 test('fixture search trims input, is case independent and implements empty matches', async () => {
   assert.equal((await fixture.search('  LEMON ')).items[0].id, 'lemon-rice');
+  assert.equal((await fixture.search('Potato Fry')).items[0].id, 'potato-fry');
   assert.equal((await fixture.search('')).items.length, recipes.length);
   assert.deepEqual(await fixture.search('not a dish'), { items: [] });
   assert.equal((await fixture.search('Rice')).items[0].ingredients, undefined);
