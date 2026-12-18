@@ -41,7 +41,7 @@ function Home({favorite}){
  const status=useQuery(JSON.stringify([query,retry]),()=>query?api.search(query):Promise.resolve({items:[]}));
  const view=query?status:empty;
  return <section aria-labelledby="page-title">
-   <header className="yellow"><h1 id="page-title">Find a meal by name</h1><p>{preview?'Local sample recipes · favorites stay in this browser':'Live Express API · recipes from MongoDB'}</p></header>
+   <header className="yellow"><h1 id="page-title">Find a meal by name</h1><p>{preview?'Local sample recipes · favorites stay in this browser':'Live Express API · recipes from Supabase PostgreSQL'}</p></header>
    <form className="searchline" onSubmit={e=>{e.preventDefault();input.current?.focus()}}>
      <label className="sr-only" htmlFor="meal">Recipe name</label>
      <input id="meal" ref={input} placeholder="Try Arrabiata or Potato Fry" value={search} onChange={e=>setSearch(e.target.value)} maxLength={80}/>
