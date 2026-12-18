@@ -8,3 +8,5 @@ proof/
 *.log
 
 /backend/node_modules
+
+.npm-cache/

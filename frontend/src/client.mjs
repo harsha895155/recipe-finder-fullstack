@@ -33,11 +33,19 @@ export function createFixtureClient(storage, data = recipes) {
   };
 }
 
-export function createHttpClient(baseUrl, fetchImpl = fetch) {
+export function createHttpClient(baseUrl, fetchImpl = fetch, getToken = () => null) {
   const base = baseUrl.replace(/\/$/, '');
-  const request = async (path, method = 'GET') => {
-    const result = await fetchImpl(base + path, { method });
-    const data = await result.json();
+  const request = async (path, method = 'GET', body) => {
+    const headers = {};
+    const token = getToken();
+    if (token) headers.Authorization = 'Bearer ' + token;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const options = { method };
+    if (Object.keys(headers).length) options.headers = headers;
+    if (body !== undefined) options.body = JSON.stringify(body);
+    const result = await fetchImpl(base + path, options);
+    if (result.status === 204) return null;
+    const data = await result.json().catch(() => ({}));
     if (!result.ok) {
       const error = new Error(data.error?.message ?? 'Request failed.');
       error.code = data.error?.code ?? 'HTTP_ERROR'; error.status = result.status;
@@ -46,6 +54,13 @@ export function createHttpClient(baseUrl, fetchImpl = fetch) {
     return data;
   };
   return {
+    signup: values => request('/auth/signup', 'POST', values),
+    login: values => request('/auth/login', 'POST', values),
+    me: () => request('/auth/me'),
+    mine: () => request('/recipes/mine'),
+    createRecipe: values => request('/recipes', 'POST', values),
+    updateRecipe: (id, values) => request('/recipes/' + encodeURIComponent(id), 'PATCH', values),
+    deleteRecipe: id => request('/recipes/' + encodeURIComponent(id), 'DELETE'),
     search: query => request('/recipes?q=' + encodeURIComponent(query ?? '')),
     detail: id => request('/recipes/' + encodeURIComponent(id)),
     listFavorites: () => request('/favorites'),

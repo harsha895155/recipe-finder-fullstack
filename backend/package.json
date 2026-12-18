@@ -1,5 +1,5 @@
 {
-  "name": "day28-recipe-finder-api",
+  "name": "day29-recipe-finder-api",
   "version": "1.0.0",
   "description": "",
   "main": "server.js",
@@ -10,7 +10,8 @@
     "test": "node --test",
     "start": "node server.js",
     "dev": "nodemon server.js",
-    "seed": "node seed.js"
+    "seed": "node seed.js",
+    "migrate": "node migrate.js"
   },
   "keywords": [],
   "author": "",
@@ -21,12 +22,16 @@
     "node": ">=20.19.0"
   },
   "dependencies": {
+    "bcrypt": "6.0.0",
     "cors": "2.8.6",
     "dotenv": "18.0.10",
     "express": "5.3.0",
-    "mongoose": "8.24.14"
+    "express-rate-limit": "8.7.6",
+    "jsonwebtoken": "9.0.3",
+    "pg": "8.23.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "nodemon": "3.1.14",
     "supertest": "7.3.2"
   }

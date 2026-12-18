@@ -1,0 +1,286 @@
+{
+  "info": {
+    "name": "Day 29 Recipe Finder Auth (local demo)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run only against a local teaching database; creates disposable accounts and removes the synthetic recipe."
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://127.0.0.1:3000"
+    }
+  ],
+  "item": [
+    {
+      "name": "Public search",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/api/recipes?q=lemon"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unauthenticated My Recipes",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/api/recipes/mine"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign up Anaya",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/api/auth/signup",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Anaya Course Test\",\n  \"email\": \"anaya-{{$timestamp}}@example.invalid\",\n  \"password\": \"local-lesson-only-42\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set(\"anayaToken\", pm.response.json().token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign up Vikram",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/api/auth/signup",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Vikram Course Test\",\n  \"email\": \"vikram-{{$timestamp}}@example.invalid\",\n  \"password\": \"local-lesson-only-42\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set(\"vikramToken\", pm.response.json().token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read signed-in identity",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/api/auth/me",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{anayaToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Add recipe as Anaya",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/api/recipes",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{anayaToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"{{testSlug}}\",\n  \"title\": \"Local Course Soup\",\n  \"minutes\": 12,\n  \"category\": \"Soup\",\n  \"ingredients\": [\n    \"Tomato\"\n  ],\n  \"steps\": [\n    \"Simmer.\"\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+            ]
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "pm.collectionVariables.set(\"testSlug\", \"course-soup-\" + Date.now());"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Vikram cannot edit Anaya’s recipe",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base}}/api/recipes/{{testSlug}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{vikramToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"minutes\": 20\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Anaya edits own recipe",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base}}/api/recipes/{{testSlug}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{anayaToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"minutes\": 15\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Anaya deletes synthetic recipe",
+      "request": {
+        "method": "DELETE",
+        "url": "{{base}}/api/recipes/{{testSlug}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{anayaToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

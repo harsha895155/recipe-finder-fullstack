@@ -3,9 +3,11 @@ import { createRoot } from 'react-dom/client';
 import { HashRouter, Link, NavLink, Route, Routes, useParams } from 'react-router-dom';
 import { createFixtureClient, createHttpClient } from './client.mjs';
 import './styles.css';
+import { AuthPage, MyRecipes } from './account.jsx';
 
 const preview=import.meta.env.VITE_PUBLIC_PREVIEW==='1';
-const api=preview ? createFixtureClient(window.localStorage) : createHttpClient(import.meta.env.VITE_API_BASE || '/api');
+let accessToken=null; // Memory only: clearing or refreshing the page signs out.
+const api=preview ? createFixtureClient(window.localStorage) : createHttpClient(import.meta.env.VITE_API_BASE || '/api', fetch, () => accessToken);
 function useDebounced(value, gap=300) {
   const [debounced,setDebounced]=useState(value);
   useEffect(()=>{ const t=setTimeout(()=>setDebounced(value),gap);return()=>clearTimeout(t); },[value,gap]);
@@ -39,7 +41,7 @@ function Home({favorite}){
  const status=useQuery(JSON.stringify([query,retry]),()=>query?api.search(query):Promise.resolve({items:[]}));
  const view=query?status:empty;
  return <section aria-labelledby="page-title">
-   <header className="yellow"><h1 id="page-title">Find a meal by name</h1><p>{preview?'Local sample recipes · favorites stay in this browser':'Express + MongoDB · local learning project'}</p></header>
+   <header className="yellow"><h1 id="page-title">Find a meal by name</h1><p>{preview?'Local sample recipes · favorites stay in this browser':'Live Express API · recipes from MongoDB'}</p></header>
    <form className="searchline" onSubmit={e=>{e.preventDefault();input.current?.focus()}}>
      <label className="sr-only" htmlFor="meal">Recipe name</label>
      <input id="meal" ref={input} placeholder="Try Arrabiata or Potato Fry" value={search} onChange={e=>setSearch(e.target.value)} maxLength={80}/>
@@ -69,36 +71,48 @@ function Favorites({favorite}){
  const x=useQuery(JSON.stringify([favorite.ids,retry]),async()=>{
    const a=await Promise.all(favorite.ids.map(id=>api.detail(id)));return a.map(r=>r.item);
  });
- return <section><header className="yellow"><h1>Favorites</h1><p>{preview?'Saved on this device.':'Saved in the local demo database.'}</p></header>
+ return <section><header className="yellow"><h1>Favorites</h1><p>{preview?'Saved on this device.':'Saved to your account.'}</p></header>
  {favorite.error?<p role="alert">{favorite.error} <button className="retry" onClick={favorite.load}>Retry saved favorites</button></p>:!favorite.ready?<p role="status">Loading favorites…</p>:favorite.ids.length===0?<p>No favorites yet. Save a recipe from search.</p>:x.kind==='loading'?<p role="status">Loading saved recipes…</p>:x.kind==='error'?<p role="alert">Could not load saved recipes. <button className="retry" onClick={()=>setRetry(v=>v+1)}>Retry</button></p>:<Grid items={x.value} favorite={favorite}/>}
  </section>;
 }
 function Shell(){
+ const [user,setUser]=useState(null);
+ function setSession(session){
+   accessToken=session?.token || null;
+   setUser(session?.user || null);
+   setIds([]);
+   setReady(false);
+   setError('');
+ }
  const [ids,setIds]=useState([]);
  const [ready,setReady]=useState(false);
  const [error,setError]=useState('');
  const [busy,setBusy]=useState(false);
  const locked=useRef(false);
  async function load(){
+  if(!preview && !user){setReady(false);return;}
   try{setError('');const x=await api.listFavorites();setIds(x.ids);setReady(true);}
-  catch(e){setError('Favorites are unavailable.');setReady(false);}
+  catch(e){if(e.status===401)setSession(null);else {setError('Favorites are unavailable.');setReady(false);}}
  }
- useEffect(()=>{load();},[]);
+ useEffect(()=>{load();},[user?.id]);
+ useEffect(()=>{if(!user)return;const timer=setTimeout(()=>setSession(null),900_000);return()=>clearTimeout(timer);},[user]);
  async function toggle(id){
   if(locked.current || !ready)return;
   locked.current=true;setBusy(true);setError('');
   try{const r=await (ids.includes(id)?api.removeFavorite(id):api.addFavorite(id));setIds(r.ids);}
-  catch(e){setError(e.message||'Could not update favorites.');}
+  catch(e){if(e.status===401)setSession(null);else setError(e.message||'Could not update favorites.');}
   finally{locked.current=false;setBusy(false);}
  }
  const favorite={ids,ready,busy,error,toggle,load};
  return <>
   <a href="#main" className="skip">Skip to content</a>
-  <header className="navigation"><nav className="wrap" aria-label="Main"><Link className="brand" to="/">Recipe Finder</Link><NavLink to="/" end>Search</NavLink><NavLink to="/favorites">Favorites ({ids.length})</NavLink></nav></header>
-  <main id="main" className="wrap"><Routes><Route index element={<Home favorite={favorite}/>}/><Route path="/recipe/:id" element={<Recipe favorite={favorite}/>}/><Route path="/favorites" element={<Favorites favorite={favorite}/>}/><Route path="*" element={<p>Page not found. <Link to="/">Back to search</Link></p>}/></Routes>
+  <header className="navigation"><nav className="wrap" aria-label="Main"><Link className="brand" to="/">Recipe Finder</Link><NavLink to="/" end>Search</NavLink><NavLink to="/favorites">Favorites ({ids.length})</NavLink>
+   {!preview && (user ? <><NavLink to="/my-recipes">My Recipes</NavLink><button className="action" onClick={()=>setSession(null)}>Sign out</button></> : <NavLink to="/login">Log in</NavLink>)}</nav></header>
+  <main id="main" className="wrap"><Routes><Route index element={<Home favorite={favorite}/>}/><Route path="/recipe/:id" element={<Recipe favorite={favorite}/>}/><Route path="/favorites" element={!preview && !user ? <p><Link to="/login">Log in</Link> to see your saved recipes.</p> : <Favorites favorite={favorite}/>}/>
+  {!preview && <><Route path="/login" element={<AuthPage user={user} api={api} onSession={setSession}/>}/><Route path="/my-recipes" element={<MyRecipes user={user} api={api} onExpire={()=>setSession(null)}/>}/></>}<Route path="*" element={<p>Page not found. <Link to="/">Back to search</Link></p>}/></Routes>
   {!ready && error && <p className="notice">Favorite controls disabled until the data source is available. <button className="retry" onClick={load}>Retry</button></p>}
   {ready && error && <p className="notice" role="alert">{error}</p>}
-  </main><footer className="wrap">Code with Harsha · Day 21 → Day 28</footer>
+  </main><footer className="wrap">Code with Harsha · Day 21 → Day 29</footer>
  </>;
 }
 createRoot(document.getElementById('root')).render(<HashRouter><Shell/></HashRouter>);

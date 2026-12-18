@@ -9,7 +9,7 @@ function id(v) {
   return v;
 }
 function objectId(v) {
-  if (typeof v!=='string' || !/^[a-f0-9]{24}$/i.test(v)) throw bad('Use a 24-character contributor ID.');
+  if (typeof v!=='string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v)) throw bad('Use a valid contributor UUID.');
   return v;
 }
 function whole(v, min,max,k) {
@@ -28,18 +28,13 @@ function body(req, validators, required) {
   if (req.method==='POST') for(const k of required) if(!Object.hasOwn(req.body,k)) throw bad(`${k} is required.`);
   return Object.fromEntries(ks.map(k=>[k,validators[k](req.body[k],k)]));
 }
-const esc = v => v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function query(q) {
   for(const key of Object.keys(q)) if(!['q','category','page','limit','sort'].includes(key))throw bad(`Unsupported filter: ${key}.`);
   function num(k,def,max) { if(q[k]===undefined)return def;if(typeof q[k]!=='string' || !/^[1-9][0-9]*$/.test(q[k]))throw bad(`${k} must be a positive integer.`);return whole(Number(q[k]),1,max,k); }
   const sort=q.sort===undefined?'title':q.sort;
   if(!['title','-title','minutes','-minutes','createdAt','-createdAt'].includes(sort))throw bad('Unsupported sort option.');
-  const where={};
-  if (q.q!==undefined) {
-    const search=clean(q.q,'q',0,80);
-    if(search) {const re=new RegExp(esc(search),'i');where.$or=[{title:re},{category:re}];}
-  }
-  if (q.category!==undefined) where.category=new RegExp('^'+esc(clean(q.category,'category',1,45))+'$','i');
-  return {where,page:num('page',1,100000),limit:num('limit',20,100),sort};
+  const search=q.q===undefined?'':clean(q.q,'q',0,80);
+  const category=q.category===undefined?'':clean(q.category,'category',1,45);
+  return {search,category,page:num('page',1,100000),limit:num('limit',20,100),sort};
 }
 module.exports={bad,clean,id,objectId,whole,strings,body,query};

@@ -43,3 +43,22 @@ test('an API client preserves method and encoding and handles server errors', as
     ['http://localhost:4000/api/recipes/unknown','GET'],
   ]);
 });
+
+test('authenticated client sends the token, JSON and handles a bodyless delete',async()=>{
+ let token;
+ const calls=[];
+ const client=createHttpClient('https://api.example.invalid/api',async(url,options)=>{
+  calls.push({url,options});
+  return options.method==='DELETE'
+    ? {status:204,ok:true}
+    : {status:200,ok:true,json:async()=>({token:'short-test-token'})};
+ },()=>token);
+ const result=await client.login({email:'guest@example.invalid',password:'only-a-test'});
+ assert.equal(calls[0].options.headers.Authorization,undefined);
+ assert.equal(calls[0].options.headers['Content-Type'],'application/json');
+ assert.equal(JSON.parse(calls[0].options.body).email,'guest@example.invalid');
+ token=result.token;
+ assert.equal(await client.deleteRecipe('local-soup'),null);
+ assert.equal(calls[1].options.headers.Authorization,'Bearer short-test-token');
+ assert.equal(calls[1].url,'https://api.example.invalid/api/recipes/local-soup');
+});
