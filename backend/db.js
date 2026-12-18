@@ -1,4 +1,5 @@
 const { readFile } = require('node:fs/promises');
+const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { Pool } = require('pg');
 let connection;
@@ -13,8 +14,10 @@ function connect() {
   const local = ['localhost','127.0.0.1','[::1]'].includes(url.hostname);
   if (process.env.NODE_ENV === 'production' && local) throw new Error('Production database must be explicitly configured.');
   for (const key of ['sslmode','ssl','sslcert','sslkey','sslrootcert','uselibpqcompat']) url.searchParams.delete(key);
+  const ca = /(^|\.)supabase\.com$|(^|\.)supabase\.co$/.test(url.hostname)
+    ? readFileSync(join(__dirname,'certs/supabase-ca.pem'),'utf8') : undefined;
   configure(new Pool({
-    connectionString:url.toString(), ssl:local?false:{rejectUnauthorized:true},
+    connectionString:url.toString(), ssl:local?false:{rejectUnauthorized:true,servername:url.hostname,...(ca?{ca}:{})},
     max:5, connectionTimeoutMillis:5000, statement_timeout:5000, query_timeout:6000
   }));
   connection.on('error', () => console.error('A PostgreSQL connection closed unexpectedly.'));
