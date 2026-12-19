@@ -25,3 +25,19 @@ For the frontend production build, set `VITE_API_BASE` to the deployed API origi
 - Apply `backend/sql/002_recipe_cooked.sql` as the schema owner before deploying this API. Do not grant DDL to the runtime role or replace the existing database. The migration is additive and can be rerun. Check API `/health` before frontend verification.
 
 Run `npm test` in backend and `npm test && npm run build` in frontend. Test a signed-out deep link, wrong credentials, new-owner CRUD, a second account, browser refresh, favorites and public search at the same deployed entry point.
+
+### Day 31: Plan, filter, and personalize
+
+- My Recipes adds title search; status, date and priority filters; validated sort controls; and server-side pagination. The server scopes the pool to the signed-in owner and appends a stable ID tie-breaker. The browser keeps the choices in the hash URL, resets the page on filter changes, and ignores stale responses. Public search stays separate.
+- Private planning fields are `plannedDate` (ISO calendar date or null) and `priority` (`low`, `normal`, `high`), independent of existing `cooked` status. An owner can set them at creation or in `PATCH /api/recipes/:id/planning`; only the owner list and private mutation response include them. Old no-query clients keep their previous response shape.
+- The new protected Profile page saves one private avatar per account. Send it as the `avatar` field to `POST /api/auth/me/avatar` using multipart FormData. Server accepts static PNG/JPEG/WebP up to 512 KiB and 1024 × 1024; owner-only GET returns private no-store bytes, and DELETE clears it. Replacement updates the one existing row, not a new public URL or a local file.
+- Day 31 uses `AVATAR_STORAGE_DRIVER=postgres` and a private bounded BYTEA table in the **same Supabase PostgreSQL database**. The optional private object-storage adapter and its policy examples are not enabled; no Supabase bucket, machine password or admin key is needed for this release.
+- Production order: as schema owner apply only `backend/sql/003_recipe_planning.sql` and `backend/sql/004_avatar_storage.sql`; then use `avatar-postgres-runtime-role.sql.example` with the already approved runtime role. No public grants, no DDL for the app role. Configure `AVATAR_STORAGE_DRIVER=postgres` in the existing backend server environment, then verify health before refreshing the frontend deployment. The old Day 30 revision safely ignores the additive fields and table.
+
+Run `node --test --test-concurrency=1` in backend (isolated PGlite); run `npm test && npm run build` in frontend. For CORS experiments, use separate local origins; do not change the production CORS origin. Keep your session token and credentials out of test screenshots and browser recordings.
+
+The following screenshots are local tests of the actual application with synthetic recipes, not hosted deployment receipts.
+
+![Local Day 31 dashboard filtered to a planned recipe](docs/screenshots/day31-dashboard-filters-local.png)
+
+![Local mobile Day 31 deletion confirmation feedback](docs/screenshots/day31-mobile-feedback-local.png)

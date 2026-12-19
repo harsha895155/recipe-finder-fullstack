@@ -48,7 +48,7 @@ export function createHttpClient(baseUrl, fetchImpl = fetch, getToken = () => nu
 } = {}) {
   // Only this configured API receives a bearer token; every endpoint is fixed below.
   const base = baseUrl.replace(/\/+$/, '');
-  const request = async (path, { method = 'GET', body, auth = false, signal } = {}) => {
+  const request = async (path, { method = 'GET', body, form, binary = false, auth = false, signal } = {}) => {
     const headers = {};
     const token = auth ? getToken() : null;
     const version = getSessionVersion();
@@ -58,6 +58,7 @@ export function createHttpClient(baseUrl, fetchImpl = fetch, getToken = () => nu
     if (signal) options.signal = signal;
     if (Object.keys(headers).length) options.headers = headers;
     if (body !== undefined) options.body = JSON.stringify(body);
+    if (form !== undefined) options.body = form; // Browser supplies the multipart boundary.
 
     let result;
     try {
@@ -69,6 +70,11 @@ export function createHttpClient(baseUrl, fetchImpl = fetch, getToken = () => nu
     if (result.status === 204) return null;
     if (result.status === 401 && !signal?.aborted && token && getToken() === token && getSessionVersion() === version) {
       onUnauthorized();
+    }
+    if (result.ok && binary) {
+      const mime = result.headers.get('content-type')?.split(';')[0];
+      if (!['image/png','image/jpeg','image/webp'].includes(mime)) throw new ApiError('Unexpected photo format.', 'INVALID_RESPONSE', result.status);
+      return result.blob();
     }
     const data = await result.json().catch(() => null);
     if (!result.ok) {
@@ -87,7 +93,18 @@ export function createHttpClient(baseUrl, fetchImpl = fetch, getToken = () => nu
     signup: values => request('/auth/signup', { method: 'POST', body: values }),
     login: values => request('/auth/login', { method: 'POST', body: values }),
     me: ({ signal } = {}) => request('/auth/me', { auth: true, signal }),
-    mine: () => request('/recipes/mine', { auth: true }),
+    getAvatar: ({ signal } = {}) => request('/auth/me/avatar', { auth: true, binary: true, signal }),
+    uploadAvatar: file => { const form=new FormData(); form.set('avatar',file); return request('/auth/me/avatar', {auth:true, method:'POST', form}); },
+    deleteAvatar: () => request('/auth/me/avatar', {auth:true, method:'DELETE'}),
+    mine: (query = {}, { signal } = {}) => {
+      const keys = ['q', 'status', 'priority', 'plannedDate', 'sort', 'page', 'limit'];
+      const params = new URLSearchParams();
+      for (const key of keys) {
+        if (query[key] != null && query[key] !== '') params.set(key, query[key]);
+      }
+      return request('/recipes/mine' + (params.size ? '?' + params.toString() : ''), { auth: true, signal });
+    },
+    setPlanning: (id, values) => request('/recipes/' + encodeURIComponent(id) + '/planning', { method: 'PATCH', body: values, auth: true }),
     createRecipe: values => request('/recipes', { method: 'POST', body: values, auth: true }),
     updateRecipe: (id, values) => request('/recipes/' + encodeURIComponent(id), { method: 'PATCH', body: values, auth: true }),
     deleteRecipe: id => request('/recipes/' + encodeURIComponent(id), { method: 'DELETE', auth: true }),

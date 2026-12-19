@@ -1,0 +1,9 @@
+.rf-profile h1 { font-size: 1.65rem; font-weight: 750; }
+.rf-profile header p { margin: .2rem 0 1rem; }
+.rf-profile__identity { display:flex; align-items:center; flex-wrap:wrap; gap:.8rem; margin:0 0 1rem; }
+.rf-profile__identity img, .rf-profile__initials, .rf-profile__preview { width:5rem; height:5rem; border-radius:.85rem; object-fit:cover; }
+.rf-profile__initials { display:grid; place-items:center; font-size:1.4rem; font-weight:750; background:#d9edec; color:#194042; }
+.rf-profile__identity figcaption { font-weight:700; overflow-wrap:anywhere; }
+.rf-profile__preview { outline:2px solid #286b78; }
+.rf-profile input[type=file] { max-width:100%; }
+.rf-profile #rf-avatar-help { margin:0;color:#456073; }

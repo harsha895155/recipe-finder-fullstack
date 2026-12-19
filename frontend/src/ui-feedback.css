@@ -1,0 +1,21 @@
+.rf-toast {
+  position: fixed; inset: auto clamp(.75rem, 4vw, 2.25rem) max(1rem, env(safe-area-inset-bottom)) auto;
+  z-index: 10; max-width: min(calc(100vw - 1.5rem), 28rem); padding: .8rem 1rem;
+  background: #173a35; color: #f8fffc; border: 1px solid #5ead9a; border-radius: .65rem;
+  box-shadow: 0 9px 22px #122a3740; pointer-events: none; overflow-wrap: anywhere;
+}
+.rf-dialog {
+  margin: auto; border-radius: .9rem; width: min(calc(100% - 1.5rem), 27rem);
+  background: #fff; color: #14263d; border: 1px solid #8193ae; padding: 0;
+  box-shadow: 0 16px 40px #0b17265e;
+}
+.rf-dialog::backdrop { background: rgb(12 27 51 / .60); }
+.rf-dialog__body, .rf-boundary { padding: clamp(1rem, 4vw, 1.5rem); }
+.rf-dialog__body h2, .rf-boundary h1 { margin: 0 0 .5rem; font-size: 1.28rem; font-weight: 750; }
+.rf-dialog__body p, .rf-boundary p { margin: 0 0 1rem; }
+.rf-dialog__actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.rf-danger { background: #a12733; color: #fff; font-weight: 700; padding: .55rem .88rem; border-radius: .5rem; border: 1px solid #7f1b24; }
+.rf-danger:hover { background: #811923; }
+.rf-danger:disabled { opacity: .65; cursor: not-allowed; }
+.rf-boundary { background: #fff; border: 1px solid #8193ae; border-radius: .9rem; }
+.navigation .action { color: #14263d; }

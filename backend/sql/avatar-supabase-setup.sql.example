@@ -1,0 +1,39 @@
+-- OPTIONAL bucket alternative; not deployed for this lesson.
+-- First apply avatar-supabase-tables.sql.example as schema owner.
+-- Administrator-run setup only. Never execute this with the app role.
+-- Replace MACHINE_UUID and APP_DB_ROLE with the exact verified identifiers.
+-- First create a private Storage bucket in the dashboard:
+-- recipe-avatar-private, 512 KiB, PNG/JPEG/WebP only. No signed/public URL needed.
+GRANT USAGE ON SCHEMA recipe_finder TO APP_DB_ROLE;
+GRANT SELECT, INSERT, UPDATE ON recipe_finder.avatar_profiles TO APP_DB_ROLE;
+GRANT SELECT, INSERT, DELETE ON recipe_finder.avatar_uploads TO APP_DB_ROLE;
+CREATE POLICY avatar_meta_server ON recipe_finder.avatar_profiles TO APP_DB_ROLE USING(true) WITH CHECK(true);
+CREATE POLICY avatar_queue_server ON recipe_finder.avatar_uploads TO APP_DB_ROLE USING(true) WITH CHECK(true);
+
+-- Restrictive guard enforces boundaries even if another permissive policy exists.
+CREATE POLICY recipe_avatar_owner_boundary ON storage.objects AS RESTRICTIVE
+FOR ALL TO authenticated
+USING (
+  CASE WHEN bucket_id='recipe-avatar-private' OR auth.uid()='MACHINE_UUID'::uuid THEN
+    bucket_id='recipe-avatar-private' AND auth.uid()='MACHINE_UUID'::uuid AND name LIKE 'managed/day31/%'
+  ELSE true END
+)
+WITH CHECK (
+  CASE WHEN bucket_id='recipe-avatar-private' OR auth.uid()='MACHINE_UUID'::uuid THEN
+    bucket_id='recipe-avatar-private' AND auth.uid()='MACHINE_UUID'::uuid AND name LIKE 'managed/day31/%'
+  ELSE true END
+);
+CREATE POLICY recipe_avatar_deny_anon ON storage.objects AS RESTRICTIVE
+FOR ALL TO anon USING (bucket_id <> 'recipe-avatar-private')
+WITH CHECK (bucket_id <> 'recipe-avatar-private');
+CREATE POLICY recipe_avatar_machine_no_update ON storage.objects AS RESTRICTIVE
+FOR UPDATE TO authenticated
+USING (auth.uid() IS DISTINCT FROM 'MACHINE_UUID'::uuid)
+WITH CHECK (auth.uid() IS DISTINCT FROM 'MACHINE_UUID'::uuid);
+
+CREATE POLICY recipe_avatar_machine_read ON storage.objects FOR SELECT TO authenticated
+USING (bucket_id='recipe-avatar-private' AND auth.uid()='MACHINE_UUID'::uuid AND name LIKE 'managed/day31/%');
+CREATE POLICY recipe_avatar_machine_write ON storage.objects FOR INSERT TO authenticated
+WITH CHECK (bucket_id='recipe-avatar-private' AND auth.uid()='MACHINE_UUID'::uuid AND name LIKE 'managed/day31/%');
+CREATE POLICY recipe_avatar_machine_remove ON storage.objects FOR DELETE TO authenticated
+USING (bucket_id='recipe-avatar-private' AND auth.uid()='MACHINE_UUID'::uuid AND name LIKE 'managed/day31/%');

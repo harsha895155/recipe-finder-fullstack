@@ -1,0 +1,7 @@
+-- Run as schema owner after 004. Replace APP_DB_ROLE with the exact existing runtime role.
+-- Do not grant DDL, storage schema, service-admin access, or access to Public/App Auth principals.
+GRANT SELECT, INSERT, UPDATE, DELETE ON recipe_finder.avatar_bytes TO APP_DB_ROLE;
+CREATE POLICY avatar_bytes_backend_role ON recipe_finder.avatar_bytes
+  TO APP_DB_ROLE USING (true) WITH CHECK (true);
+-- Express, using verified app-issued identity, always binds user_id=$1.
+-- Browser clients cannot connect with the server-only DB role.

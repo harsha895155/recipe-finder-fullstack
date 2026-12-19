@@ -28,7 +28,7 @@ function query(sql, params = []) {
   return connection.query(sql, params);
 }
 async function migrate() {
-  for (const file of ['001_recipe_finder.sql','002_recipe_cooked.sql']) {
+  for (const file of ['001_recipe_finder.sql','002_recipe_cooked.sql','003_recipe_planning.sql','004_avatar_storage.sql']) {
     const sql = await readFile(join(__dirname,'sql',file),'utf8');
     if (typeof connection.exec === 'function') await connection.exec(sql);
     else await connection.query(sql);

@@ -1,4 +1,4 @@
-export const blankRecipe = () => ({ id: '', title: '', minutes: '', category: '', ingredients: '', steps: '' });
+export const blankRecipe = () => ({ id: '', title: '', minutes: '', category: '', ingredients: '', steps: '', plannedDate: '', priority: 'normal' });
 
 export function recipeDraft(item) {
   const { id, title, minutes, category, ingredients, steps } = item;
@@ -19,5 +19,38 @@ export function validateRecipe(draft, editId) {
   if (!category || category.length > 45) return { error: 'Enter a category of 1–45 characters.' };
   const validLines = values => values.length >= 1 && values.length <= 40 && values.every(value => value.length <= 400);
   if (!validLines(ingredients) || !validLines(steps)) return { error: 'Enter 1–40 ingredients and 1–40 steps, each no longer than 400 characters.' };
-  return { values: { ...(!editId ? { id } : {}), title, category, minutes, ingredients, steps } };
+  const planning = !editId && (draft.plannedDate || (draft.priority && draft.priority !== 'normal'))
+    ? validatePlanning(draft) : { values: {} };
+  if (planning.error) return planning;
+  return { values: { ...(!editId ? { id } : {}), title, category, minutes, ingredients, steps, ...planning.values } };
+}
+
+const priorities = ['low', 'normal', 'high'];
+const sorts = ['updated', 'title', '-title', 'date', '-date', 'priority', '-priority'];
+function isoDate(value) {
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value) || value.startsWith('0000-')) return false;
+  const parsed = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+export function validatePlanning({ plannedDate, priority }) {
+  if (!priorities.includes(priority)) return { error: 'Choose a valid cooking priority.' };
+  if (plannedDate && !isoDate(plannedDate)) return { error: 'Enter a valid planned cooking date or leave it empty.' };
+  return { values: { plannedDate: plannedDate || null, priority } };
+}
+
+export function readQuery(params) {
+  const option = (key, options, fallback = '') => options.includes(params.get(key)) ? params.get(key) : fallback;
+  const date = params.get('plannedDate') || '';
+  const pageText = params.get('page');
+  const page = Number(pageText);
+  return {
+    q: (params.get('q') || '').trim().slice(0, 80),
+    status: option('status', ['planned', 'cooked']),
+    priority: option('priority', priorities),
+    plannedDate: isoDate(date) ? date : '',
+    sort: option('sort', sorts, 'updated'),
+    page: /^[1-9][0-9]{0,4}$/.test(pageText || '') || page === 100000 ? page : 1,
+    limit: 12,
+  };
 }

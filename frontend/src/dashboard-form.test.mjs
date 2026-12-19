@@ -18,3 +18,20 @@ test('blocks empty, out-of-range and malformed inputs before submitting', () => 
     assert.ok(validateRecipe({ ...draft, ...changes }).error);
   }
 });
+
+test('only new recipes can include optional private planning fields in the content form', () => {
+  const planned = { ...draft, plannedDate: '2028-02-29', priority: 'high' };
+  const { values } = validateRecipe(planned);
+  assert.deepEqual({ plannedDate: values.plannedDate, priority: values.priority }, { plannedDate: '2028-02-29', priority: 'high' });
+  assert.equal('plannedDate' in validateRecipe(planned, 'lemon-rice').values, false);
+  assert.ok(validateRecipe({ ...planned, plannedDate: '2027-02-29' }).error);
+});
+
+test('planned date clearing and URL filters handle invalid or manipulated values', async () => {
+  const { validatePlanning, readQuery } = await import('./dashboard-form.mjs');
+  assert.deepEqual(validatePlanning({ plannedDate: '', priority: 'low' }).values, { plannedDate: null, priority: 'low' });
+  assert.ok(validatePlanning({ plannedDate: '0000-01-01', priority: 'low' }).error);
+  assert.deepEqual(readQuery(new URLSearchParams('q=Rice&status=made&priority=high&plannedDate=2027-02-29&sort=-title&page=4')), {
+    q:'Rice', status:'', priority:'high', plannedDate:'', sort:'-title', page:4, limit:12
+  });
+});

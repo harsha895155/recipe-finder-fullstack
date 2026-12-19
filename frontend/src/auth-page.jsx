@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './session.jsx';
 
-const allowedReturns = new Set(['/my-recipes', '/favorites', '/dashboard']);
+const allowedReturns = new Set(['/my-recipes', '/favorites', '/profile', '/dashboard']);
 
 export function AuthPage({ mode = 'login' }) {
   const { user, login, signup, status, reason, retry, logout } = useAuth();

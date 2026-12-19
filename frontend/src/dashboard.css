@@ -23,3 +23,12 @@
 }
 .recipe-dashboard__field { display: grid; gap: .35rem; }
 .recipe-dashboard__field textarea { width: 100%; box-sizing: border-box; }
+.recipe-dashboard__filters {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  align-items: end; gap: .65rem; border: 1px solid currentColor; border-radius: .85rem; padding: .85rem 1rem;
+}
+.recipe-dashboard__filters input, .recipe-dashboard__filters select, .recipe-dashboard__editor select {
+  min-width: 0; width: 100%; box-sizing: border-box; border: 1px solid currentColor;
+  border-radius: .45rem; background: var(--card, #fff); color: var(--ink, #202929); padding: .5rem;
+}
+.recipe-dashboard__pages { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .65rem; }

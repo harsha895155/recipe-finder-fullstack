@@ -5,6 +5,8 @@ import './styles.css';
 import { AuthPage } from './auth-page.jsx';
 import { AuthProvider, useAuth } from './session.jsx';
 import { RecipeDashboard } from './dashboard.jsx';
+import { RecipeErrorBoundary } from './ui-feedback.jsx';
+import { ProfilePage } from './profile.jsx';
 
 const preview=import.meta.env.VITE_PUBLIC_PREVIEW==='1';
 function useDebounced(value, gap=300) {
@@ -86,6 +88,7 @@ function RequireSession({children}){
  return children;
 }
 function Shell(){
+ const route=useLocation();
  const {api,user,status,logout}=useAuth();
  const active=preview || status==='ready';
  const scope=preview?'preview':(active?user?.id:null);
@@ -127,9 +130,9 @@ function Shell(){
   <a href="#main" className="skip" onClick={event=>{event.preventDefault();document.getElementById('main')?.focus();}}>Skip to content</a>
   <header className="navigation"><nav className="wrap" aria-label="Main">
     <Link className="brand" to="/">Recipe Finder</Link><NavLink to="/" end>Search</NavLink><NavLink to="/favorites">Favorites ({ids.length})</NavLink>
-    {!preview && <><NavLink to="/my-recipes">My Recipes</NavLink>{status==='ready'?<button className="action" onClick={logout}>Sign out</button>:status==='guest'?<NavLink to="/login">Log in</NavLink>:null}</>}
+    {!preview && <><NavLink to="/my-recipes">My Recipes</NavLink>{status==='ready'?<><NavLink to="/profile">Profile</NavLink><button className="action" onClick={logout}>Sign out</button></>:status==='guest'?<NavLink to="/login">Log in</NavLink>:null}</>}
   </nav></header>
-  <main id="main" tabIndex={-1} className="wrap"><Routes>
+  <main id="main" tabIndex={-1} className="wrap"><RecipeErrorBoundary key={route.pathname}><Routes>
    <Route index element={<Home favorite={favorite}/>}/>
    <Route path="/recipe/:id" element={<Recipe favorite={favorite}/>}/>
    <Route path="/favorites" element={preview?<Favorites favorite={favorite}/>:<RequireSession><Favorites key={scope} favorite={favorite}/></RequireSession>}/>
@@ -137,13 +140,14 @@ function Shell(){
     <Route path="/login" element={<AuthPage key="login" mode="login"/>}/>
     <Route path="/signup" element={<AuthPage key="signup" mode="signup"/>}/>
     <Route path="/my-recipes" element={<RequireSession><RecipeDashboard key={scope} user={user} api={api} onDeleted={load}/></RequireSession>}/>
+    <Route path="/profile" element={<RequireSession><ProfilePage key={scope} user={user} api={api}/></RequireSession>}/>
     <Route path="/dashboard" element={<Navigate to="/my-recipes" replace/>}/>
    </>}
    <Route path="*" element={<p>Page not found. <Link to="/">Back to search</Link></p>}/>
-  </Routes>
+  </Routes></RecipeErrorBoundary>
   {!ready && error && <p className="notice">Favorite controls disabled until the data source is available. <button className="retry" onClick={load}>Retry</button></p>}
   {ready && error && <p className="notice" role="alert">{error}</p>}
-  </main><footer className="wrap">Code with Harsha · Day 21 → Day 30</footer>
+  </main><footer className="wrap">Code with Harsha · Day 21 → Day 31</footer>
  </>;
 }
 createRoot(document.getElementById('root')).render(<HashRouter><AuthProvider preview={preview}><Shell/></AuthProvider></HashRouter>);
