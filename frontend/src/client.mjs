@@ -33,38 +33,69 @@ export function createFixtureClient(storage, data = recipes) {
   };
 }
 
-export function createHttpClient(baseUrl, fetchImpl = fetch, getToken = () => null) {
-  const base = baseUrl.replace(/\/$/, '');
-  const request = async (path, method = 'GET', body) => {
+export class ApiError extends Error {
+  constructor(message, code, status = null) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export function createHttpClient(baseUrl, fetchImpl = fetch, getToken = () => null, {
+  onUnauthorized = () => {},
+  getSessionVersion = () => null,
+} = {}) {
+  // Only this configured API receives a bearer token; every endpoint is fixed below.
+  const base = baseUrl.replace(/\/+$/, '');
+  const request = async (path, { method = 'GET', body, auth = false, signal } = {}) => {
     const headers = {};
-    const token = getToken();
+    const token = auth ? getToken() : null;
+    const version = getSessionVersion();
     if (token) headers.Authorization = 'Bearer ' + token;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
-    const options = { method };
+    const options = { method, redirect: 'error' };
+    if (signal) options.signal = signal;
     if (Object.keys(headers).length) options.headers = headers;
     if (body !== undefined) options.body = JSON.stringify(body);
-    const result = await fetchImpl(base + path, options);
+
+    let result;
+    try {
+      result = await fetchImpl(base + path, options);
+    } catch (error) {
+      if (error?.name === 'AbortError' || signal?.aborted) throw error;
+      throw new ApiError('Could not reach Recipe Finder. Check your connection and try again.', 'NETWORK_ERROR');
+    }
     if (result.status === 204) return null;
-    const data = await result.json().catch(() => ({}));
+    if (result.status === 401 && !signal?.aborted && token && getToken() === token && getSessionVersion() === version) {
+      onUnauthorized();
+    }
+    const data = await result.json().catch(() => null);
     if (!result.ok) {
-      const error = new Error(data.error?.message ?? 'Request failed.');
-      error.code = data.error?.code ?? 'HTTP_ERROR'; error.status = result.status;
-      throw error;
+      throw new ApiError(
+        typeof data?.error?.message === 'string' ? data.error.message : 'Request failed. Please try again.',
+        typeof data?.error?.code === 'string' ? data.error.code : 'HTTP_ERROR',
+        result.status,
+      );
+    }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new ApiError('Recipe Finder returned an unexpected response. Please try again.', 'INVALID_RESPONSE', result.status);
     }
     return data;
   };
   return {
-    signup: values => request('/auth/signup', 'POST', values),
-    login: values => request('/auth/login', 'POST', values),
-    me: () => request('/auth/me'),
-    mine: () => request('/recipes/mine'),
-    createRecipe: values => request('/recipes', 'POST', values),
-    updateRecipe: (id, values) => request('/recipes/' + encodeURIComponent(id), 'PATCH', values),
-    deleteRecipe: id => request('/recipes/' + encodeURIComponent(id), 'DELETE'),
+    signup: values => request('/auth/signup', { method: 'POST', body: values }),
+    login: values => request('/auth/login', { method: 'POST', body: values }),
+    me: ({ signal } = {}) => request('/auth/me', { auth: true, signal }),
+    mine: () => request('/recipes/mine', { auth: true }),
+    createRecipe: values => request('/recipes', { method: 'POST', body: values, auth: true }),
+    updateRecipe: (id, values) => request('/recipes/' + encodeURIComponent(id), { method: 'PATCH', body: values, auth: true }),
+    deleteRecipe: id => request('/recipes/' + encodeURIComponent(id), { method: 'DELETE', auth: true }),
+    setCooked: (id, cooked) => request('/recipes/' + encodeURIComponent(id) + '/cooked', { method: 'PATCH', body: { cooked }, auth: true }),
     search: query => request('/recipes?q=' + encodeURIComponent(query ?? '')),
     detail: id => request('/recipes/' + encodeURIComponent(id)),
-    listFavorites: () => request('/favorites'),
-    addFavorite: id => request('/favorites/' + encodeURIComponent(id), 'PUT'),
-    removeFavorite: id => request('/favorites/' + encodeURIComponent(id), 'DELETE'),
+    listFavorites: () => request('/favorites', { auth: true }),
+    addFavorite: id => request('/favorites/' + encodeURIComponent(id), { method: 'PUT', auth: true }),
+    removeFavorite: id => request('/favorites/' + encodeURIComponent(id), { method: 'DELETE', auth: true }),
   };
 }

@@ -1,13 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { HashRouter, Link, NavLink, Route, Routes, useParams } from 'react-router-dom';
-import { createFixtureClient, createHttpClient } from './client.mjs';
+import { HashRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import './styles.css';
-import { AuthPage, MyRecipes } from './account.jsx';
+import { AuthPage } from './auth-page.jsx';
+import { AuthProvider, useAuth } from './session.jsx';
+import { RecipeDashboard } from './dashboard.jsx';
 
 const preview=import.meta.env.VITE_PUBLIC_PREVIEW==='1';
-let accessToken=null; // Memory only: clearing or refreshing the page signs out.
-const api=preview ? createFixtureClient(window.localStorage) : createHttpClient(import.meta.env.VITE_API_BASE || '/api', fetch, () => accessToken);
 function useDebounced(value, gap=300) {
   const [debounced,setDebounced]=useState(value);
   useEffect(()=>{ const t=setTimeout(()=>setDebounced(value),gap);return()=>clearTimeout(t); },[value,gap]);
@@ -34,6 +33,7 @@ function Grid({items,favorite}) {
   return <div className="recipe-grid">{items.map(r=><Tile key={r.id} r={r} ready={favorite.ready && !favorite.busy} selected={favorite.ids.includes(r.id)} toggle={favorite.toggle}/>)}</div>;
 }
 function Home({favorite}){
+ const {api} = useAuth();
  const [search,setSearch]=useState('');
  const [retry,setRetry]=useState(0);
  const input=useRef(null);
@@ -54,6 +54,7 @@ function Home({favorite}){
  </section>;
 }
 function Recipe({favorite}){
+ const {api} = useAuth();
  const {id}=useParams();
  const [retry,setRetry]=useState(0);
  const x=useQuery(JSON.stringify([id,retry]),()=>api.detail(id));
@@ -67,6 +68,7 @@ function Recipe({favorite}){
  </article>;
 }
 function Favorites({favorite}){
+ const {api} = useAuth();
  const [retry,setRetry]=useState(0);
  const x=useQuery(JSON.stringify([favorite.ids,retry]),async()=>{
    const a=await Promise.all(favorite.ids.map(id=>api.detail(id)));return a.map(r=>r.item);
@@ -75,44 +77,73 @@ function Favorites({favorite}){
  {favorite.error?<p role="alert">{favorite.error} <button className="retry" onClick={favorite.load}>Retry saved favorites</button></p>:!favorite.ready?<p role="status">Loading favorites…</p>:favorite.ids.length===0?<p>No favorites yet. Save a recipe from search.</p>:x.kind==='loading'?<p role="status">Loading saved recipes…</p>:x.kind==='error'?<p role="alert">Could not load saved recipes. <button className="retry" onClick={()=>setRetry(v=>v+1)}>Retry</button></p>:<Grid items={x.value} favorite={favorite}/>}
  </section>;
 }
+function RequireSession({children}){
+ const { status, retry, logout }=useAuth();
+ const location=useLocation();
+ if(status==='checking') return <p role="status">Checking your session…</p>;
+ if(status==='unavailable') return <section aria-label="Session unavailable"><p role="alert">Could not verify your session. Your session has not been cleared.</p><button className="action" onClick={retry}>Retry session check</button> <button className="retry" onClick={logout}>Sign out</button></section>;
+ if(status!=='ready') return <Navigate to="/login" state={{from:location.pathname}} replace/>;
+ return children;
+}
 function Shell(){
- const [user,setUser]=useState(null);
- function setSession(session){
-   accessToken=session?.token || null;
-   setUser(session?.user || null);
-   setIds([]);
-   setReady(false);
-   setError('');
- }
- const [ids,setIds]=useState([]);
- const [ready,setReady]=useState(false);
- const [error,setError]=useState('');
- const [busy,setBusy]=useState(false);
- const locked=useRef(false);
+ const {api,user,status,logout}=useAuth();
+ const active=preview || status==='ready';
+ const scope=preview?'preview':(active?user?.id:null);
+ const [saved,setSaved]=useState({scope:null,ids:[],ready:false,error:''});
+ const [busyScope,setBusyScope]=useState(null);
+ const operation=useRef(null);
+ const generation=useRef(0);
+ const currentScope=useRef(scope);
+ currentScope.current=scope;
+ const current=saved.scope===scope?saved:{ids:[],ready:false,error:''};
+ const {ids,ready,error}=current;
  async function load(){
-  if(!preview && !user){setReady(false);return;}
-  try{setError('');const x=await api.listFavorites();setIds(x.ids);setReady(true);}
-  catch(e){if(e.status===401)setSession(null);else {setError('Favorites are unavailable.');setReady(false);}}
+  if(!scope)return;
+  const turn=++generation.current;
+  setSaved({scope,ids:[],ready:false,error:''});
+  try{
+   const x=await api.listFavorites();
+   if(currentScope.current===scope && generation.current===turn)setSaved({scope,ids:x.ids,ready:true,error:''});
+  }catch(e){
+   if(e.status!==401 && currentScope.current===scope && generation.current===turn)setSaved({scope,ids:[],ready:false,error:'Favorites are unavailable.'});
+  }
  }
- useEffect(()=>{load();},[user?.id]);
- useEffect(()=>{if(!user)return;const timer=setTimeout(()=>setSession(null),900_000);return()=>clearTimeout(timer);},[user]);
+ useEffect(()=>{load();return()=>{generation.current++;};},[api,scope]);
  async function toggle(id){
-  if(locked.current || !ready)return;
-  locked.current=true;setBusy(true);setError('');
-  try{const r=await (ids.includes(id)?api.removeFavorite(id):api.addFavorite(id));setIds(r.ids);}
-  catch(e){if(e.status===401)setSession(null);else setError(e.message||'Could not update favorites.');}
-  finally{locked.current=false;setBusy(false);}
+  if(!scope || operation.current?.scope===scope || !ready)return;
+  const op={scope}; operation.current=op; setBusyScope(scope);
+  const turn=++generation.current;
+  try{
+   const r=await (ids.includes(id)?api.removeFavorite(id):api.addFavorite(id));
+   if(currentScope.current===scope && generation.current===turn)setSaved({scope,ids:r.ids,ready:true,error:''});
+  }catch(e){
+   if(e.status!==401 && currentScope.current===scope && generation.current===turn)setSaved({scope,ids,ready:true,error:e.message||'Could not update favorites.'});
+  }finally{
+   if(operation.current===op){operation.current=null;setBusyScope(null);}
+  }
  }
- const favorite={ids,ready,busy,error,toggle,load};
+ const favorite={ids,ready,busy:busyScope!==null && busyScope===scope,error,toggle,load};
  return <>
-  <a href="#main" className="skip">Skip to content</a>
-  <header className="navigation"><nav className="wrap" aria-label="Main"><Link className="brand" to="/">Recipe Finder</Link><NavLink to="/" end>Search</NavLink><NavLink to="/favorites">Favorites ({ids.length})</NavLink>
-   {!preview && (user ? <><NavLink to="/my-recipes">My Recipes</NavLink><button className="action" onClick={()=>setSession(null)}>Sign out</button></> : <NavLink to="/login">Log in</NavLink>)}</nav></header>
-  <main id="main" className="wrap"><Routes><Route index element={<Home favorite={favorite}/>}/><Route path="/recipe/:id" element={<Recipe favorite={favorite}/>}/><Route path="/favorites" element={!preview && !user ? <p><Link to="/login">Log in</Link> to see your saved recipes.</p> : <Favorites favorite={favorite}/>}/>
-  {!preview && <><Route path="/login" element={<AuthPage user={user} api={api} onSession={setSession}/>}/><Route path="/my-recipes" element={<MyRecipes user={user} api={api} onExpire={()=>setSession(null)}/>}/></>}<Route path="*" element={<p>Page not found. <Link to="/">Back to search</Link></p>}/></Routes>
+  <a href="#main" className="skip" onClick={event=>{event.preventDefault();document.getElementById('main')?.focus();}}>Skip to content</a>
+  <header className="navigation"><nav className="wrap" aria-label="Main">
+    <Link className="brand" to="/">Recipe Finder</Link><NavLink to="/" end>Search</NavLink><NavLink to="/favorites">Favorites ({ids.length})</NavLink>
+    {!preview && <><NavLink to="/my-recipes">My Recipes</NavLink>{status==='ready'?<button className="action" onClick={logout}>Sign out</button>:status==='guest'?<NavLink to="/login">Log in</NavLink>:null}</>}
+  </nav></header>
+  <main id="main" tabIndex={-1} className="wrap"><Routes>
+   <Route index element={<Home favorite={favorite}/>}/>
+   <Route path="/recipe/:id" element={<Recipe favorite={favorite}/>}/>
+   <Route path="/favorites" element={preview?<Favorites favorite={favorite}/>:<RequireSession><Favorites key={scope} favorite={favorite}/></RequireSession>}/>
+   {!preview && <>
+    <Route path="/login" element={<AuthPage key="login" mode="login"/>}/>
+    <Route path="/signup" element={<AuthPage key="signup" mode="signup"/>}/>
+    <Route path="/my-recipes" element={<RequireSession><RecipeDashboard key={scope} user={user} api={api} onDeleted={load}/></RequireSession>}/>
+    <Route path="/dashboard" element={<Navigate to="/my-recipes" replace/>}/>
+   </>}
+   <Route path="*" element={<p>Page not found. <Link to="/">Back to search</Link></p>}/>
+  </Routes>
   {!ready && error && <p className="notice">Favorite controls disabled until the data source is available. <button className="retry" onClick={load}>Retry</button></p>}
   {ready && error && <p className="notice" role="alert">{error}</p>}
-  </main><footer className="wrap">Code with Harsha · Day 21 → Day 29</footer>
+  </main><footer className="wrap">Code with Harsha · Day 21 → Day 30</footer>
  </>;
 }
-createRoot(document.getElementById('root')).render(<HashRouter><Shell/></HashRouter>);
+createRoot(document.getElementById('root')).render(<HashRouter><AuthProvider preview={preview}><Shell/></AuthProvider></HashRouter>);

@@ -28,9 +28,11 @@ function query(sql, params = []) {
   return connection.query(sql, params);
 }
 async function migrate() {
-  const sql = await readFile(join(__dirname,'sql/001_recipe_finder.sql'),'utf8');
-  if (typeof connection.exec === 'function') await connection.exec(sql);
-  else await connection.query(sql);
+  for (const file of ['001_recipe_finder.sql','002_recipe_cooked.sql']) {
+    const sql = await readFile(join(__dirname,'sql',file),'utf8');
+    if (typeof connection.exec === 'function') await connection.exec(sql);
+    else await connection.query(sql);
+  }
 }
 async function close() {
   if (connection?.end) await connection.end();

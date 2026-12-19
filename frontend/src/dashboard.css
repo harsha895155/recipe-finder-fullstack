@@ -1,0 +1,25 @@
+.recipe-dashboard { display: grid; gap: 1rem; }
+.recipe-dashboard__header, .recipe-dashboard__card {
+  display: flex; gap: 1rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap;
+}
+.recipe-dashboard__header > div { flex: 1 1 19rem; }
+.recipe-dashboard__header h1, .recipe-dashboard h2 { margin-block: .25rem; }
+.recipe-dashboard__eyebrow { font-size: .75rem; font-weight: 700; letter-spacing: .09em; }
+.recipe-dashboard__editor, .recipe-dashboard__card, .recipe-dashboard__notice {
+  border: 1px solid currentColor; border-radius: .85rem; padding: .85rem 1rem; min-width: 0;
+}
+.recipe-dashboard__list { list-style: none; display: grid; gap: .65rem; padding: 0; margin: 0; }
+.recipe-dashboard__item { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.recipe-dashboard__item a { font-weight: 700; }
+.recipe-dashboard__item p, .recipe-dashboard__notice p { margin-block: .25rem; }
+.recipe-dashboard__badge { display: inline-block; border: 1px solid currentColor; border-radius: 1rem; padding: .22rem .7rem; font-size: .82rem; font-weight: 700; }
+.recipe-dashboard__badge.is-cooked { background: #d7f4df; color: #174623; }
+.recipe-dashboard__buttons { display: flex; gap: .5rem; flex-wrap: wrap; align-items: baseline; }
+.recipe-dashboard fieldset { display: grid; gap: .8rem; border: 0; min-width: 0; margin: 0; padding: 0; }
+.recipe-dashboard__form-row { display: grid; gap: .8rem; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+@media (max-width: 540px) {
+  .recipe-dashboard__form-row { grid-template-columns: minmax(0, 1fr); }
+  .recipe-dashboard__buttons { flex-basis: 100%; }
+}
+.recipe-dashboard__field { display: grid; gap: .35rem; }
+.recipe-dashboard__field textarea { width: 100%; box-sizing: border-box; }

@@ -13,7 +13,7 @@ if(process.env.PUBLIC_READ_ONLY==='1')app.use('/api',(req,res,next)=>{
 });
 app.get('/health',async(req,res)=>{
  try {
-  await require('./db').query('SELECT id FROM recipe_finder.recipes LIMIT 1');
+  await require('./db').query('SELECT id,cooked FROM recipe_finder.recipes LIMIT 1');
   res.json({status:'ok'});
  } catch { res.status(503).json({status:'unavailable'}); }
 });

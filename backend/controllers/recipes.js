@@ -6,6 +6,7 @@ const absent = () => new HttpError(404,'NOT_FOUND','Recipe not found.');
 const summary = ({id,title,minutes,category}) => ({id,title,minutes,category});
 const detail = (row) => ({...summary(row),ingredients:row.ingredients,steps:row.steps,
   contributor:{_id:row.contributor_id,name:row.contributor_name}});
+const privateDetail = row => ({...detail(row),cooked:row.cooked});
 const rules={
  title:(x,k)=>v.clean(x,k,1,150),minutes:(x,k)=>v.whole(x,1,2880,k),category:(x,k)=>v.clean(x,k,1,45),
  ingredients:v.strings,steps:v.strings
@@ -33,7 +34,22 @@ exports.read=async(req,res)=>res.json({item:await get(v.id(req.params.id))});
 exports.mine=async(req,res)=>{
  res.set('Cache-Control','no-store');
  const {rows}=await db.query('SELECT r.*,c.name AS contributor_name '+join+' WHERE r.owner_id=$1 ORDER BY r.updated_at DESC,r.id LIMIT 100',[req.user._id]);
- res.json({items:rows.map(detail)});
+ res.json({items:rows.map(privateDetail)});
+};
+exports.setCooked=async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ const id=v.id(req.params.id);
+ const {cooked}=v.body(req,{cooked:value=>{
+  if(typeof value!=='boolean')throw v.bad('cooked must be true or false.');
+  return value;
+ }},[]);
+ const {rows}=await db.query(`UPDATE recipe_finder.recipes r
+ SET cooked=$3,updated_at=CASE WHEN r.cooked IS DISTINCT FROM $3 THEN now() ELSE r.updated_at END
+ FROM recipe_finder.contributors c
+ WHERE r.id=$1 AND r.owner_id=$2 AND c.id=r.contributor_id
+ RETURNING r.*,c.name AS contributor_name`,[id,req.user._id,cooked]);
+ if(!rows[0])throw absent();
+ res.json({item:privateDetail(rows[0])});
 };
 exports.create=async(req,res)=>{
  const {id,title,minutes,category,ingredients,steps}=v.body(req,{id:v.id,...rules},['id',...Object.keys(rules)]);

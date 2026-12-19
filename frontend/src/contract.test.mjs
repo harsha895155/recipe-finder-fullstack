@@ -62,3 +62,69 @@ test('authenticated client sends the token, JSON and handles a bodyless delete',
  assert.equal(calls[1].options.headers.Authorization,'Bearer short-test-token');
  assert.equal(calls[1].url,'https://api.example.invalid/api/recipes/local-soup');
 });
+
+test('public and credential requests never send bearer auth or expire the active session', async () => {
+  let invalidations = 0;
+  const calls = [];
+  const api = createHttpClient('/api', async (url, options) => {
+    calls.push([url, options.headers?.Authorization, options.redirect]);
+    return new Response(JSON.stringify({ error: { message: 'No access', code: 'UNAUTHORIZED' } }), { status: 401 });
+  }, () => 'demo-token', { onUnauthorized: () => invalidations++ });
+  await assert.rejects(api.search('lemon & rice'), { status: 401 });
+  await assert.rejects(api.login({ email: 'demo@example.invalid', password: 'example-only' }), { status: 401 });
+  assert.equal(invalidations, 0);
+  await assert.rejects(api.me(), { status: 401, code: 'UNAUTHORIZED' });
+  assert.equal(invalidations, 1);
+  assert.deepEqual(calls, [
+    ['/api/recipes?q=lemon%20%26%20rice', undefined, 'error'],
+    ['/api/auth/login', undefined, 'error'],
+    ['/api/auth/me', 'Bearer demo-token', 'error'],
+  ]);
+});
+
+test('an old protected 401 cannot invalidate a replaced session, even with the same token string', async () => {
+  let version = 1;
+  let resolveFetch;
+  let invalidations = 0;
+  const api = createHttpClient('/api', () => new Promise(resolve => { resolveFetch = resolve; }),
+    () => 'demo-token', { getSessionVersion: () => version, onUnauthorized: () => invalidations++ });
+  const stale = api.mine();
+  version++;
+  resolveFetch(new Response(null, { status: 401 }));
+  await assert.rejects(stale, { status: 401 });
+  assert.equal(invalidations, 0);
+});
+
+test('transport failures and non-JSON HTTP errors are distinguishable and never log out', async () => {
+  let invalidations = 0;
+  let failed = false;
+  const api = createHttpClient('/api', async () => {
+    if (!failed) { failed = true; throw new TypeError('Failed to fetch'); }
+    return new Response('<html>Unavailable</html>', { status: 503 });
+  }, () => 'test-token', { onUnauthorized: () => invalidations++ });
+  await assert.rejects(api.me(), { code: 'NETWORK_ERROR', status: null });
+  await assert.rejects(api.me(), { code: 'HTTP_ERROR', status: 503 });
+  assert.equal(invalidations, 0);
+});
+
+test('cooked patch sends JSON and token to only the owner endpoint', async () => {
+  const api = createHttpClient('/api', async (url, options) => {
+    assert.equal(url, '/api/recipes/lemon%20rice/cooked');
+    assert.equal(options.method, 'PATCH');
+    assert.equal(options.headers.Authorization, 'Bearer demo-token');
+    assert.deepEqual(JSON.parse(options.body), { cooked: true });
+    return Response.json({ item: { id: 'lemon-rice', cooked: true } });
+  }, () => 'demo-token');
+  assert.equal((await api.setCooked('lemon rice', true)).item.cooked, true);
+});
+
+test('an aborted restore cannot clear the current session on a late response', async () => {
+  let invalidations = 0;
+  const controller = new AbortController();
+  const api = createHttpClient('/api', async () => {
+    controller.abort();
+    return new Response(null, { status: 401 });
+  }, () => 'test-token', { onUnauthorized: () => invalidations++ });
+  await assert.rejects(api.me({ signal: controller.signal }), { status: 401 });
+  assert.equal(invalidations, 0);
+});

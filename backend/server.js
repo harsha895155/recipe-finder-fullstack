@@ -8,7 +8,7 @@ async function start(){
  if(!Number.isInteger(port)||port<1||port>65535)throw new Error('Invalid port.');
  db.connect();
  phase='database-connect-and-schema';
- await db.query('SELECT id FROM recipe_finder.recipes LIMIT 1');
+ await db.query('SELECT id,cooked FROM recipe_finder.recipes LIMIT 1');
  phase='seed';
  if(process.env.SEED_DEMO==='1')await require('./seed')();
  phase='listen';
