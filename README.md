@@ -41,3 +41,7 @@ The following screenshots are local tests of the actual application with synthet
 ![Local Day 31 dashboard filtered to a planned recipe](docs/screenshots/day31-dashboard-filters-local.png)
 
 ![Local mobile Day 31 deletion confirmation feedback](docs/screenshots/day31-mobile-feedback-local.png)
+
+### Day 32: Deployment and CI
+
+The same Recipe Finder stays on its existing Render URLs and Supabase database. See the [Day 32 deployment guide](docs/deployment.md) for the Git/PR/CI workflow, safe environment variable boundaries, backend-first release checks, hash routing, managed HTTPS, and rollback rehearsal. No new production schema change is needed.

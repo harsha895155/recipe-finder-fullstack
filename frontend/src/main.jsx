@@ -147,7 +147,7 @@ function Shell(){
   </Routes></RecipeErrorBoundary>
   {!ready && error && <p className="notice">Favorite controls disabled until the data source is available. <button className="retry" onClick={load}>Retry</button></p>}
   {ready && error && <p className="notice" role="alert">{error}</p>}
-  </main><footer className="wrap">Code with Harsha · Day 21 → Day 31</footer>
+  </main><footer className="wrap">Code with Harsha · Day 21 → Day 32</footer>
  </>;
 }
 createRoot(document.getElementById('root')).render(<HashRouter><AuthProvider preview={preview}><Shell/></AuthProvider></HashRouter>);
